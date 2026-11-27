@@ -1,0 +1,1320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wrap Night</title>
+<style>
+:root { --ink: #1d1430; --paper: #fff4e2; --gold: #ffd23f; --red: #d7263d; --pine: #1f6e43; --night: #120d26; --target: 48px; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; background: var(--night); color: var(--ink); font-family: "Trebuchet MS", "Comic Sans MS", system-ui, sans-serif; }
+body { overflow-wrap: break-word; }
+#app { height: 100vh; height: 100dvh; display: flex; flex-direction: column; min-height: 0; }
+header { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 12px; padding-top: max(8px, env(safe-area-inset-top)); color: #fff4e2; }
+header h1 { margin: 0; flex: 1 1 auto; font-size: clamp(22px, 3vw, 40px); line-height: 1; text-wrap: balance; }
+#caneCount, #nightLabel { margin: 0; font-size: clamp(18px, 2vw, 28px); font-weight: 700; }
+#stage { flex: 1 1 auto; min-height: 120px; position: relative; }
+#c { width: 100%; height: 100%; display: block; }
+.card { position: absolute; left: 50%; top: 5%; transform: translateX(-50%); width: min(680px, 92%); background: var(--paper); border: 6px solid var(--ink); border-radius: 18px; padding: 16px 20px 14px; text-align: center; box-shadow: 8px 8px 0 #0008; display: flex; flex-direction: column; gap: 8px; }
+.card p { margin: 0; font-size: clamp(18px, 2vw, 26px); text-wrap: pretty; }
+.card .logo { font-size: clamp(40px, 6vw, 80px); font-weight: 700; line-height: 0.95; text-wrap: balance; color: var(--red); }
+#dock { flex: none; padding: 8px 12px max(8px, env(safe-area-inset-bottom)); }
+#dock p { color: #fff4e2; text-align: center; font-size: clamp(18px, 2vw, 28px); text-wrap: pretty; margin: 4px 0; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; }
+button, input { font: inherit; min-block-size: var(--target); min-inline-size: var(--target); }
+button { background: var(--gold); color: var(--ink); border: 4px solid var(--ink); border-radius: 12px; padding: 6px 16px; font-weight: 700; font-size: clamp(18px, 2vw, 28px); cursor: pointer; }
+button:active { transform: translateY(2px); }
+button[aria-pressed="true"] { background: #9be88f; }
+button:disabled { opacity: 0.45; cursor: default; }
+.go { background: var(--red); color: #fff4e2; }
+#typed { font-size: clamp(26px, 3vw, 44px); font-weight: 700; letter-spacing: 0.08em; min-height: 1.3em; }
+#typed b { color: #9be88f; }
+#typed span { color: #fff4e2; }
+#typed i { font-style: normal; color: #bfb6d9; font-size: 0.6em; letter-spacing: 0; }
+#pad { display: flex; flex-direction: column; gap: 6px; align-items: center; }
+#pad .row { flex-wrap: nowrap; gap: 6px; }
+#pad button { min-inline-size: clamp(44px, 4.4vw, 64px); padding: 4px 6px; font-size: clamp(20px, 2vw, 28px); text-transform: uppercase; }
+#pad button.wide { padding: 4px 14px; text-transform: none; }
+#pad button.lit { background: #9be88f; }
+#nightPick button { min-inline-size: 64px; }
+dialog { border: 6px solid var(--ink); border-radius: 18px; background: var(--paper); color: var(--ink); padding: 16px 18px 12px; width: min(880px, calc(100vw - 24px)); max-height: min(90dvh, 900px); }
+dialog[open] { display: flex; flex-direction: column; gap: 8px; }
+dialog:modal { overscroll-behavior: contain; }
+dialog::backdrop { overflow: hidden; overscroll-behavior: contain; background: rgba(10, 6, 24, .66); }
+dialog h1 { margin: 0; font-size: clamp(28px, 4vw, 48px); text-wrap: balance; }
+dialog p { margin: 0; text-wrap: pretty; }
+#plList { display: flex; flex-direction: column; gap: 8px; }
+.prow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; overflow-y: auto; }
+.grid button { text-align: left; }
+.grid small { display: block; font-weight: 400; }
+.badge { border: 4px solid var(--ink); border-radius: 12px; padding: 8px 10px; background: #e8e2f2; opacity: 0.6; }
+.badge.got { background: #ffe58a; opacity: 1; }
+.badge b { display: block; font-size: clamp(18px, 1.8vw, 24px); }
+:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+dialog :focus-visible { outline-color: var(--ink); }
+#shopMsg:empty { display: none; }
+.sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>Wrap Night</h1>
+    <p id="nightLabel"></p>
+    <p id="caneCount">0 candy canes</p>
+    <button type="button" id="musicBtn" aria-pressed="false">Music off</button>
+    <button type="button" id="whoBtn">Who am I?</button>
+  </header>
+  <div id="stage">
+    <canvas id="c" width="800" height="450" aria-label="The toy workshop"></canvas>
+    <div class="card" id="titleCard">
+      <p class="logo">Wrap Night</p>
+      <p>It's Christmas Eve week. The toy shop is closed, and the toys are waking up. Type the word on each gift tag to wrap them back up.</p>
+      <div class="row"><button type="button" class="go" id="playBtn">Play</button></div>
+      <div class="row" id="nightPick" aria-label="Pick a night"></div>
+      <div class="row">
+        <button type="button" id="shopT">Bow Shop</button>
+        <button type="button" id="badgesT">Badges</button>
+      </div>
+    </div>
+  </div>
+  <div id="dock">
+    <div id="dockIntro" hidden>
+      <p id="introText"></p>
+      <div class="row">
+        <button type="button" class="go" id="startBtn">Start the night</button>
+        <button type="button" id="backI">Back</button>
+      </div>
+    </div>
+    <div id="dockPlay" hidden>
+      <p id="typed" aria-live="polite"></p>
+      <div id="pad"></div>
+    </div>
+    <div id="dockPaused" hidden>
+      <p>Paused. The toys are frozen too.</p>
+      <div class="row">
+        <button type="button" class="go" id="resumeBtn">Keep going</button>
+        <button type="button" id="quitBtn">Quit the night</button>
+      </div>
+    </div>
+    <div id="dockCaught" hidden>
+      <p id="caughtText" aria-live="polite"></p>
+      <div class="row">
+        <button type="button" class="go" id="tryBtn">Try again</button>
+        <button type="button" id="shopC">Bow Shop</button>
+        <button type="button" id="titleC">Title screen</button>
+      </div>
+    </div>
+    <div id="dockCleared" hidden>
+      <p id="clearText" aria-live="polite"></p>
+      <div class="row">
+        <button type="button" class="go" id="nextBtn">Next night</button>
+        <button type="button" id="shopK">Bow Shop</button>
+        <button type="button" id="badgesK">Badges</button>
+      </div>
+    </div>
+    <div id="dockMorning" hidden>
+      <p id="morningText" aria-live="polite"></p>
+      <div class="row">
+        <button type="button" class="go" id="titleM">Title screen</button>
+        <button type="button" id="badgesM">Badges</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<dialog id="whoDlg" aria-labelledby="whoTitle">
+  <h1 id="whoTitle">Who am I?</h1>
+  <div id="plList"></div>
+  <form id="plForm">
+    <div class="row">
+      <label for="plName">Name</label>
+      <input id="plName" autocomplete="nickname" maxlength="16" autofocus>
+      <button type="submit" id="plDone">This is me</button>
+    </div>
+  </form>
+  <div class="row">
+    <form method="dialog"><button type="submit" id="whoClose" value="close">Close</button></form>
+  </div>
+</dialog>
+
+<dialog id="shopDlg" aria-labelledby="shopTitle">
+  <h1 id="shopTitle">Bow Shop</h1>
+  <p>You have <b id="shopCanes">0</b> candy canes. Pick the paper and the bow you wrap the toys in.</p>
+  <div class="grid" id="shopGrid"></div>
+  <p id="shopMsg" aria-live="polite"></p>
+  <form method="dialog"><button type="submit" id="shopBack" value="back">Done</button></form>
+</dialog>
+
+<dialog id="badgeDlg" aria-labelledby="badgeTitle">
+  <h1 id="badgeTitle">Badges</h1>
+  <div class="grid" id="badgeGrid"></div>
+  <form method="dialog"><button type="submit" id="badgeBack" value="back">Done</button></form>
+</dialog>
+
+<script>
+'use strict';
+const QS = new URLSearchParams(location.search);
+const DEBUG = QS.has('debug') || QS.has('test');
+const TEST = QS.has('test');
+const SHOT = QS.get('test') || '';
+const NS = TEST ? 'wrapnight.test' : 'wrapnight';
+const $ = id => document.getElementById(id);
+
+// ================= content =================
+// Word lists by tier: 1 is the easiest. Spelling words first, then Christmas words.
+const WORDS_T1 = 'because said they friend were people what want come some very every after again could would school house little pretty happy funny water going train pizza cheese door many when from snow gift bell star tree sled toy hat box bow cold ice wish sock candy cocoa jolly elf yard fun mom dad cat dog sun red top cup bus pig hug nap jam owl fox'.split(' ');
+const WORDS_T2 = 'favorite different probably caught thought through enough laugh answer tomorrow beautiful believe surprise library excited finally minute special whistle station engine tunnel monster hungry quiet science machine robot button kitchen afraid sure candle cookie mitten ribbon jingle frost winter sleigh holly wreath carol scarf present snowman chimney blanket pajamas'.split(' ');
+const WORDS_T3 = 'necessary separate definitely restaurant mysterious disappear knowledge calendar accident immediately schedule equipment emergency vehicle weird ceiling receive neighbor especially ornament reindeer stocking december gingerbread decorate peppermint celebrate nutcracker snowflake'.split(' ');
+const SHORT = WORDS_T1.filter(w => w.length <= 4);
+
+const TOYS = {
+  nut: { name: 'Major Crunch', what: 'the nutcracker', move: 'He marches. Step, stop, step. Listen for his jaw: clack, clack.' },
+  jack: { name: 'Boing', what: 'the jack-in-the-box', move: 'He hides in his box, then pops up somewhere new.' },
+  ginger: { name: 'The Crumblings', what: 'the gingerbread kids', move: 'Wrap them early. Up close, one crumbles into two little ones!' },
+  globe: { name: 'Flurry', what: 'the snow globe', move: 'Shake, shake... fog! Keep typing. The tag you started stays clear.' },
+  boss: { name: 'Rockabye', what: 'the giant rocking horse', move: 'The biggest toy in the shop. It wears three tags, one after another.' },
+};
+
+// cross: seconds for a toy to reach you. every: seconds between toys.
+const NIGHTS = [
+  null,
+  { date: 'December 20', kinds: ['nut'], fresh: 'nut', total: 8, max: 2, cross: 32, every: 6.5, pool: () => WORDS_T1.filter(w => w.length >= 3 && w.length <= 5) },
+  { date: 'December 21', kinds: ['nut', 'jack'], fresh: 'jack', total: 10, max: 3, cross: 29, every: 6, pool: () => WORDS_T1.filter(w => w.length <= 6) },
+  { date: 'December 22', kinds: ['nut', 'jack', 'ginger'], fresh: 'ginger', total: 11, max: 3, cross: 27, every: 5.6, pool: () => WORDS_T1.filter(w => w.length >= 4).concat(WORDS_T2.filter(w => w.length <= 6)) },
+  { date: 'December 23', kinds: ['nut', 'jack', 'ginger', 'globe'], fresh: 'globe', total: 12, max: 3, cross: 26, every: 5.4, pool: () => WORDS_T2.filter(w => w.length <= 7).concat(WORDS_T1.filter(w => w.length >= 5)) },
+  { date: 'December 24', kinds: ['nut', 'jack', 'ginger', 'globe'], fresh: 'boss', total: 8, max: 2, cross: 27, every: 7, pool: () => WORDS_T2.filter(w => w.length <= 8), boss: () => WORDS_T3.filter(w => w.length >= 8) },
+];
+const LAST_NIGHT = 5;
+
+const PAPERS = [
+  { id: 'red', name: 'Red paper', cost: 0 },
+  { id: 'stripes', name: 'Candy stripes', cost: 15 },
+  { id: 'stars', name: 'Gold stars', cost: 25 },
+  { id: 'snow', name: 'Snowflakes', cost: 35 },
+  { id: 'plaid', name: 'Green plaid', cost: 50 },
+];
+const BOWS = [
+  { id: 'gold', name: 'Gold bow', cost: 0, col: '#ffd23f' },
+  { id: 'green', name: 'Green bow', cost: 10, col: '#3fbf6a' },
+  { id: 'blue', name: 'Ice blue bow', cost: 20, col: '#7fd6ff' },
+  { id: 'purple', name: 'Purple bow', cost: 30, col: '#a66bff' },
+  { id: 'rainbow', name: 'Rainbow bow', cost: 60, col: 'rainbow' },
+];
+const BADGES = [
+  { id: 'n1', name: 'First Night', how: 'Make it through night 1' },
+  { id: 'n3', name: 'Halfway There', how: 'Make it through night 3' },
+  { id: 'n5', name: 'Christmas Morning', how: 'Make it through all five nights' },
+  { id: 'clean', name: 'Clean Wrap', how: 'Finish a night with no wrong letters' },
+  { id: 'long', name: 'Long Word', how: 'Wrap a toy with an 8-letter word' },
+  { id: 'quick', name: 'Quick Hands', how: 'Wrap 3 toys in 6 seconds' },
+  { id: 'split', name: 'Crumb Stopper', how: 'Wrap a gingerbread kid before it crumbles' },
+  { id: 'fog', name: 'Snowed In', how: 'Wrap a toy while the fog is up' },
+  { id: 'shop', name: 'Gift Wrapper', how: 'Buy something in the Bow Shop' },
+  { id: 'hundred', name: 'Wrapping Machine', how: 'Wrap 100 toys' },
+];
+
+// ================= state =================
+let P = { list: [], cur: null };
+let S = blankSave();
+let screen = 'title';
+let screenBeforeDlg = 'title';
+let night = null;     // the running night
+let nightNo = 1;      // the night picked or playing
+let caughtBy = null;
+let anim = 0, modeT = 0;
+let musicOn = false, musicStop = null, audioCtx = null;
+let rng = rngOf(TEST ? 7 : (Date.now() >>> 0));
+
+function blankSave() {
+  return { v: 1, canes: 0, unlocked: 1, cleared: [], items: ['red', 'gold'], paper: 'red', bow: 'gold', badges: [], wraps: 0, ease: {} };
+}
+function lsGet(key) { try { return localStorage.getItem(key); } catch { return null; } }
+function lsSet(key, val) { try { localStorage.setItem(key, val); } catch { /* private mode */ } }
+function lsDel(key) { try { localStorage.removeItem(key); } catch { /* private mode */ } }
+function loadPlayers() {
+  try {
+    const p = JSON.parse(lsGet(NS + '.players') || 'null');
+    if (!p || !Array.isArray(p.list)) return { list: [], cur: null };
+    return p;
+  } catch { return { list: [], cur: null }; }
+}
+function savePlayers() { lsSet(NS + '.players', JSON.stringify(P)); }
+function loadSave() {
+  const cur = P.list.find(p => p.id === P.cur);
+  S = blankSave();
+  if (!cur) return;
+  try {
+    const raw = lsGet(NS + '.v1.' + cur.id);
+    if (raw) S = { ...S, ...JSON.parse(raw) };
+  } catch { S = blankSave(); }
+  for (const k of ['cleared', 'items', 'badges']) if (!Array.isArray(S[k])) S[k] = blankSave()[k];
+  if (!S.ease || typeof S.ease !== 'object') S.ease = {};
+  S.unlocked = Math.min(LAST_NIGHT, Math.max(1, S.unlocked | 0));
+  nightNo = Math.min(S.unlocked, LAST_NIGHT);
+}
+function save() {
+  if (P.cur) lsSet(NS + '.v1.' + P.cur, JSON.stringify(S));
+  paintChrome();
+}
+function rngOf(seed) {
+  let a = seed >>> 0 || 1;
+  return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+const pick = arr => arr[Math.floor(rng() * arr.length)];
+
+// ================= nights =================
+function newNight(n) {
+  const cfg = NIGHTS[n];
+  const ease = 1 + Math.min(0.75, S.ease[n] || 0);
+  return {
+    n, cfg, t: 0, toys: [], spawned: 0, wrapped: 0, misses: 0, canes: 0,
+    nextSpawn: 1.2, target: null, fog: null, flying: [], shelf: [], recent: [], wrapTimes: [],
+    speed: 0.86 / (cfg.cross * ease), boss: null, bossDone: !cfg.boss, endT: 0, seq: 0,
+  };
+}
+function liveToys() { return night ? night.toys.filter(t => !t.wrapping) : []; }
+function wordOf(t) { return t.kind === 'boss' ? t.words[t.wi] : t.word; }
+function usedFirsts() { return new Set(liveToys().map(t => wordOf(t)[0])); }
+function chooseWord(pool) {
+  const used = usedFirsts();
+  const fresh = pool.filter(w => !night.recent.includes(w));
+  const src = fresh.length ? fresh : pool;
+  const ok = src.filter(w => !used.has(w[0]));
+  const w = pick(ok.length ? ok : src);
+  night.recent.push(w);
+  if (night.recent.length > 18) night.recent.shift();
+  return w;
+}
+function freeLane() {
+  const score = [0, 1, 2].map(l => liveToys().filter(t => t.lane === l && t.x > 0.7).length + rng() * 0.5);
+  return score.indexOf(Math.min(...score));
+}
+function spawnToy(kind, opts = {}) {
+  const t = {
+    id: ++night.seq, kind, lane: opts.lane ?? freeLane(), x: opts.x ?? 1.07, typed: 0, small: !!opts.small,
+    word: opts.word || chooseWord(opts.small ? SHORT : night.cfg.pool()), age: 0, wrapping: 0, hop: 0, bump: 0, popT: 0,
+  };
+  if (kind === 'jack') t.popT = 2.4 + rng();
+  if (kind === 'globe') t.shakeAt = 3 + rng() * 2;
+  night.toys.push(t);
+  return t;
+}
+function spawnBoss() {
+  const pool = night.cfg.boss();
+  const words = [];
+  while (words.length < 3) { const w = pick(pool); if (!words.includes(w)) words.push(w); }
+  const b = { id: ++night.seq, kind: 'boss', lane: 1, x: 1.12, typed: 0, words, wi: 0, word: words[0], age: 0, wrapping: 0, bump: 0 };
+  night.boss = b;
+  night.toys.push(b);
+}
+function startNight(n) {
+  nightNo = n;
+  night = newNight(n);
+  if (night.cfg.boss) spawnBoss();
+  show('play');
+  renderTyped();
+}
+
+function tickNight(dt) {
+  const s = dt / 1000;
+  const N = night;
+  N.t += s;
+  const regular = N.toys.filter(t => t.kind !== 'boss' && !t.wrapping).length;
+  if (N.spawned < N.cfg.total && regular < N.cfg.max && N.t >= N.nextSpawn) {
+    const kind = N.spawned === 0 && N.cfg.kinds.includes(N.cfg.fresh) ? N.cfg.fresh : pick(N.cfg.kinds);
+    spawnToy(kind);
+    N.spawned += 1;
+    N.nextSpawn = N.t + N.cfg.every * (0.8 + rng() * 0.4);
+  }
+  for (const t of N.toys) {
+    t.age += s;
+    if (t.bump > 0) t.bump = Math.max(0, t.bump - s * 3);
+    if (t.wrapping) { t.wrapping += s; continue; }
+    moveToy(t, s);
+  }
+  // toys that finished their wrap fly to the shelf
+  for (const t of N.toys.filter(t => t.wrapping >= 0.45)) N.flying.push({ kind: t.kind, small: t.small, from: toyPos(t), t: 0, slot: N.shelf.length + N.flying.length });
+  N.toys = N.toys.filter(t => !(t.wrapping >= 0.45));
+  for (const f of N.flying) f.t += s;
+  for (const f of N.flying.filter(f => f.t >= 0.5)) N.shelf.push({ kind: f.kind, small: f.small });
+  N.flying = N.flying.filter(f => f.t < 0.5);
+  if (N.fog) { N.fog.t += s; if (N.fog.t > N.fog.len) N.fog = null; }
+  const reach = N.toys.find(t => !t.wrapping && t.x <= 0.2);
+  if (reach) return caught(reach);
+  if (N.spawned >= N.cfg.total && N.bossDone && N.toys.length === 0 && N.flying.length === 0) {
+    N.endT += s;
+    if (N.endT > 0.6) cleared();
+  }
+}
+function moveToy(t, s) {
+  const v = night.speed * (t.small ? 1.15 : 1);
+  if (t.kind === 'nut') {
+    const ph = (t.age % 1.2) / 1.2;
+    t.step = ph < 0.6;
+    if (t.step) t.x -= v * s / 0.6;
+  } else if (t.kind === 'jack') {
+    t.popT -= s;
+    if (t.popT <= 0) {
+      const lanes = [0, 1, 2].filter(l => l !== t.lane);
+      t.lane = pick(lanes);
+      t.x = Math.max(0.19, t.x - v * 3.2 - 0.01);
+      t.popT = 3.2;
+      t.hop = 1;
+      sfx('pop');
+    }
+    t.hop = Math.max(0, t.hop - s * 2.5);
+  } else if (t.kind === 'ginger') {
+    t.x -= v * s;
+    if (!t.small && t.typed === 0 && t.x < 0.55 && night.target !== t) splitGinger(t);
+  } else if (t.kind === 'globe') {
+    t.x -= v * 0.9 * s;
+    t.shakeAt -= s;
+    if (t.shakeAt <= 0) {
+      t.shakeAt = 6 + rng() * 2;
+      t.shake = 0.7;
+      if (!night.fog) night.fog = { x: 0.3 + rng() * 0.4, t: -0.6, len: 3.4 };
+      sfx('jingle');
+    }
+    if (t.shake) t.shake = Math.max(0, t.shake - s);
+  } else if (t.kind === 'boss') {
+    t.x -= (0.86 / 80) * s * (night.speed / (0.86 / night.cfg.cross));
+  }
+}
+function splitGinger(t) {
+  night.toys = night.toys.filter(x => x !== t);
+  const other = t.lane === 1 ? pick([0, 2]) : 1;
+  spawnToy('ginger', { small: true, lane: t.lane, x: t.x + 0.02 });
+  spawnToy('ginger', { small: true, lane: other, x: t.x + 0.06 });
+  night.spawned += 1; // the two kids count as the big one plus one more
+  sfx('crumble');
+}
+function toyPos(t) {
+  const L = lanes()[t.lane];
+  return { x: t.x * W, y: L.y, s: L.s };
+}
+
+// ================= typing =================
+function typeLetter(c) {
+  if (screen !== 'play' || !night || anyDialog()) return;
+  c = c.toLowerCase();
+  const N = night;
+  let t = N.target && !N.target.wrapping && N.toys.includes(N.target) ? N.target : null;
+  if (!t) {
+    const cands = liveToys().filter(x => wordOf(x)[0] === c).sort((a, b) => a.x - b.x);
+    t = cands[0] || null;
+    if (!t) return wrong(null);
+    N.target = t;
+    t.typed = 0;
+  }
+  const w = wordOf(t);
+  if (w[t.typed] !== c) return wrong(t);
+  t.typed += 1;
+  sfx('tick');
+  if (t.typed >= w.length) finishWord(t);
+  renderTyped();
+}
+function wrong(t) {
+  night.misses += 1;
+  if (t) t.bump = 1;
+  sfx('buzz');
+  flashPad();
+}
+function backspace() {
+  if (screen !== 'play' || !night) return;
+  const t = night.target;
+  if (!t) return;
+  t.typed = Math.max(0, t.typed - 1);
+  if (t.typed === 0) night.target = null;
+  renderTyped();
+}
+function finishWord(t) {
+  const N = night;
+  N.target = null;
+  const w = wordOf(t);
+  if (w.length >= 8) earn('long');
+  if (t.kind === 'boss' && t.wi < t.words.length - 1) {
+    t.wi += 1; t.word = t.words[t.wi]; t.typed = 0;
+    t.x = Math.min(1.02, t.x + 0.1);
+    t.bump = 1;
+    sfx('thud');
+    addCanes(2);
+    return;
+  }
+  t.wrapping = 0.0001;
+  if (t.kind === 'boss') { N.bossDone = true; addCanes(10); }
+  else { N.wrapped += 1; addCanes(1); }
+  if (t.kind === 'ginger' && !t.small) earn('split');
+  if (N.fog && N.fog.t > 0 && Math.abs(t.x - N.fog.x) < 0.2) earn('fog');
+  N.wrapTimes.push(N.t);
+  N.wrapTimes = N.wrapTimes.filter(x => N.t - x <= 6);
+  if (N.wrapTimes.length >= 3) earn('quick');
+  S.wraps += 1;
+  if (S.wraps >= 100) earn('hundred');
+  sfx('wrap');
+  save();
+}
+function addCanes(n) { S.canes += n; night.canes += n; }
+function earn(id) {
+  if (S.badges.includes(id)) return;
+  S.badges.push(id);
+  sfx('badge');
+  toast = { text: 'Badge: ' + BADGES.find(b => b.id === id).name, t: 0 };
+}
+let toast = null;
+function renderTyped() {
+  const el = $('typed');
+  const t = night && night.target;
+  if (!t) { el.innerHTML = '<i>Type the word on a toy\'s tag</i>'; return; }
+  const w = wordOf(t);
+  el.innerHTML = '<b></b><span></span>';
+  el.querySelector('b').textContent = w.slice(0, t.typed);
+  el.querySelector('span').textContent = w.slice(t.typed);
+}
+let padFlash = 0;
+function flashPad() { padFlash = 0.25; }
+
+// ================= night ends =================
+function caught(t) {
+  caughtBy = t.kind;
+  S.ease[night.n] = Math.min(0.75, (S.ease[night.n] || 0) + 0.15);
+  save();
+  const who = TOYS[t.kind];
+  $('caughtText').textContent = who.name + ' gift-wrapped you! You wrapped ' + night.wrapped + ' toys first. Try night ' + night.n + ' again?';
+  sfx('caught');
+  show('caught');
+}
+function cleared() {
+  const N = night;
+  let bonus = 5;
+  const clean = N.misses === 0;
+  if (clean) { bonus += 5; earn('clean'); }
+  addCanes(bonus);
+  if (!S.cleared.includes(N.n)) S.cleared.push(N.n);
+  S.unlocked = Math.min(LAST_NIGHT, Math.max(S.unlocked, N.n + 1));
+  S.ease[N.n] = Math.max(0, (S.ease[N.n] || 0) - 0.08);
+  if (N.n >= 1) earn('n1');
+  if (N.n >= 3) earn('n3');
+  save();
+  sfx('cheer');
+  if (N.n === LAST_NIGHT) {
+    earn('n5');
+    save();
+    $('morningText').textContent = 'You made it to Christmas morning! The presents are under the tree, and the toys are fast asleep. You earned ' + N.canes + ' candy canes tonight.';
+    show('morning');
+    return;
+  }
+  $('clearText').textContent = 'Night ' + N.n + ' is done! ' + N.wrapped + ' toys are back on the shelf. You earned ' + N.canes + ' candy canes' + (clean ? ', with a no-mistakes bonus!' : '.');
+  nightNo = N.n + 1;
+  show('cleared');
+}
+
+// ================= screens =================
+const DOCKS = { intro: 'dockIntro', play: 'dockPlay', paused: 'dockPaused', caught: 'dockCaught', cleared: 'dockCleared', morning: 'dockMorning' };
+function show(next) {
+  screen = next;
+  modeT = 0;
+  for (const [k, id] of Object.entries(DOCKS)) $(id).hidden = k !== next;
+  $('titleCard').hidden = next !== 'title';
+  if (next === 'title') renderNightPick();
+  if (next === 'intro') renderIntro();
+  paintChrome();
+}
+function paintChrome() {
+  $('caneCount').textContent = S.canes + (S.canes === 1 ? ' candy cane' : ' candy canes');
+  const who = P.list.find(p => p.id === P.cur);
+  $('whoBtn').textContent = who ? 'Who am I? (' + who.name + ')' : 'Who am I?';
+  $('nightLabel').textContent = (screen === 'title' || screen === 'morning') ? '' : 'Night ' + nightNo + ' of ' + LAST_NIGHT;
+}
+function renderNightPick() {
+  const box = $('nightPick');
+  box.replaceChildren();
+  if (!P.cur || S.unlocked <= 1) { box.hidden = true; $('playBtn').textContent = 'Play'; return; }
+  box.hidden = false;
+  for (let n = 1; n <= LAST_NIGHT; n++) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.id = 'night' + n; b.textContent = 'Night ' + n;
+    b.disabled = n > S.unlocked;
+    b.setAttribute('aria-pressed', n === nightNo ? 'true' : 'false');
+    b.addEventListener('click', () => { nightNo = n; renderNightPick(); });
+    box.append(b);
+  }
+  $('playBtn').textContent = 'Play night ' + nightNo;
+}
+function renderIntro() {
+  const cfg = NIGHTS[nightNo];
+  const toy = TOYS[cfg.fresh];
+  let text = 'Night ' + nightNo + ', ' + cfg.date + '. ';
+  if (nightNo === 1) text += 'Type the word on a toy\'s tag to wrap it up. No keyboard? Tap the letters. ';
+  text += (nightNo === LAST_NIGHT ? 'Watch out for ' : 'New toy: ') + toy.name + ', ' + toy.what + '. ' + toy.move;
+  $('introText').textContent = text;
+}
+function play() {
+  if (!P.cur) { openWho(); return; }
+  show('intro');
+}
+function pause() { if (screen === 'play') show('paused'); }
+function quitNight() { night = null; show('title'); }
+
+// ================= dialogs =================
+function anyDialog() { return !!document.querySelector('dialog[open]'); }
+function openWho() {
+  renderPlayers();
+  if (!$('whoDlg').open) $('whoDlg').showModal();
+  if (screen === 'play') show('paused');
+  $('plName').focus();
+}
+function renderPlayers() {
+  const box = $('plList');
+  box.replaceChildren();
+  for (const p of P.list) {
+    const row = document.createElement('div');
+    row.className = 'prow';
+    const mk = (id, text, fn, hidden) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.id = id; b.textContent = text;
+      if (hidden) b.style.visibility = 'hidden';
+      b.addEventListener('click', fn);
+      return b;
+    };
+    const ask = document.createElement('span');
+    ask.textContent = 'Delete ' + p.name + '?'; ask.style.visibility = 'hidden';
+    const no = mk('plDelNo-' + p.id, 'No', () => setArm(false), true);
+    const yes = mk('plDelYes-' + p.id, 'Yes, delete', () => deletePlayer(p.id), true);
+    const setArm = on => { for (const el of [ask, no, yes]) el.style.visibility = on ? 'visible' : 'hidden'; if (on) no.focus(); };
+    row.append(mk('plPick-' + p.id, p.name, () => choosePlayer(p.id)), mk('plDel-' + p.id, 'Delete', () => setArm(true)), ask, no, yes);
+    box.append(row);
+  }
+}
+function choosePlayer(id) {
+  P.cur = id;
+  savePlayers();
+  loadSave();
+  night = null;
+  $('whoDlg').close('pick');
+  show('title');
+}
+function deletePlayer(id) {
+  lsDel(NS + '.v1.' + id);
+  P.list = P.list.filter(p => p.id !== id);
+  if (P.cur === id) { P.cur = P.list[0] ? P.list[0].id : null; loadSave(); night = null; }
+  savePlayers();
+  renderPlayers();
+  paintChrome();
+}
+function addPlayer(name) {
+  const clean = (name || '').trim().slice(0, 16);
+  if (!clean) return;
+  const n = P.list.reduce((m, p) => Math.max(m, parseInt(p.id.slice(1), 10) || 0), 0) + 1;
+  P.list.push({ id: 'p' + n, name: clean });
+  P.cur = 'p' + n;
+  savePlayers();
+  S = blankSave();
+  nightNo = 1;
+  save();
+  $('plName').value = '';
+  night = null;
+  $('whoDlg').close('pick');
+  show('intro');
+}
+function openShop() {
+  if (screen === 'play') show('paused');
+  $('shopMsg').textContent = '';
+  renderShop();
+  if (!$('shopDlg').open) $('shopDlg').showModal();
+}
+function renderShop() {
+  $('shopCanes').textContent = S.canes;
+  const grid = $('shopGrid');
+  grid.replaceChildren();
+  for (const [list, slot] of [[PAPERS, 'paper'], [BOWS, 'bow']]) {
+    for (const it of list) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.id = 'buy-' + it.id;
+      const owned = S.items.includes(it.id);
+      const using = S[slot] === it.id;
+      b.innerHTML = '<b></b><small></small>';
+      b.querySelector('b').textContent = it.name;
+      b.querySelector('small').textContent = using ? 'Using it' : owned ? 'Use it' : it.cost + ' candy canes';
+      b.setAttribute('aria-pressed', using ? 'true' : 'false');
+      b.addEventListener('click', () => buy(it, slot));
+      grid.append(b);
+    }
+  }
+}
+function buy(it, slot) {
+  if (!S.items.includes(it.id)) {
+    if (S.canes < it.cost) { $('shopMsg').textContent = 'You need ' + (it.cost - S.canes) + ' more candy canes for that one.'; return; }
+    S.canes -= it.cost;
+    S.items.push(it.id);
+    earn('shop');
+    sfx('wrap');
+    $('shopMsg').textContent = 'Got it! ' + it.name + ' is on.';
+  } else $('shopMsg').textContent = it.name + ' is on.';
+  S[slot] = it.id;
+  save();
+  renderShop();
+}
+function openBadges() {
+  if (screen === 'play') show('paused');
+  const grid = $('badgeGrid');
+  grid.replaceChildren();
+  for (const b of BADGES) {
+    const d = document.createElement('div');
+    const got = S.badges.includes(b.id);
+    d.className = 'badge' + (got ? ' got' : '');
+    d.innerHTML = '<b></b><span></span>';
+    d.querySelector('b').textContent = (got ? '🎀 ' : '') + b.name;
+    d.querySelector('span').textContent = b.how;
+    grid.append(d);
+  }
+  if (!$('badgeDlg').open) $('badgeDlg').showModal();
+}
+
+// ================= audio =================
+function ac() {
+  if (!audioCtx) audioCtx = new AudioContext();
+  if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+  return audioCtx;
+}
+function tone(freq, dur, type, gain, when) {
+  try {
+    const a = ac();
+    const o = a.createOscillator();
+    const g = a.createGain();
+    const t0 = when == null ? a.currentTime : when;
+    o.type = type || 'triangle';
+    o.frequency.value = freq;
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(gain || 0.06, t0 + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(g); g.connect(a.destination);
+    o.start(t0); o.stop(t0 + dur + 0.02);
+  } catch { /* no audio */ }
+}
+function noise(dur, freq, gain) {
+  try {
+    const a = ac();
+    const buf = a.createBuffer(1, Math.floor(a.sampleRate * dur), a.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length);
+    const src = a.createBufferSource(); src.buffer = buf;
+    const f = a.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = freq;
+    const g = a.createGain(); g.gain.value = gain;
+    src.connect(f); f.connect(g); g.connect(a.destination);
+    src.start();
+  } catch { /* no audio */ }
+}
+function sfx(kind) {
+  if (pumping) return;
+  if (kind === 'tick') tone(1200, 0.04, 'square', 0.015);
+  else if (kind === 'buzz') tone(110, 0.14, 'sawtooth', 0.03);
+  else if (kind === 'wrap') { noise(0.25, 3000, 0.12); tone(988, 0.1, 'triangle', 0.04); tone(1319, 0.2, 'triangle', 0.04, ac().currentTime + 0.08); }
+  else if (kind === 'pop') { tone(300, 0.08, 'square', 0.03); tone(600, 0.12, 'square', 0.03, ac().currentTime + 0.06); }
+  else if (kind === 'jingle') { for (let i = 0; i < 5; i++) tone(2000 + i * 180, 0.08, 'triangle', 0.02, ac().currentTime + i * 0.06); }
+  else if (kind === 'crumble') noise(0.3, 600, 0.2);
+  else if (kind === 'thud') tone(80, 0.25, 'sine', 0.12);
+  else if (kind === 'caught') { for (let i = 0; i < 4; i++) tone(440 - i * 70, 0.22, 'triangle', 0.05, ac().currentTime + i * 0.18); }
+  else if (kind === 'cheer') { [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.2, 'triangle', 0.05, ac().currentTime + i * 0.12)); }
+  else if (kind === 'badge') { tone(1568, 0.15, 'triangle', 0.04); tone(2093, 0.25, 'triangle', 0.04, ac().currentTime + 0.1); }
+}
+function setMusic(on) {
+  musicOn = on;
+  $('musicBtn').textContent = on ? 'Music on' : 'Music off';
+  $('musicBtn').setAttribute('aria-pressed', on ? 'true' : 'false');
+  if (musicStop) { musicStop(); musicStop = null; }
+  if (!on) return;
+  try {
+    const a = ac();
+    // A slow music-box waltz in a minor key, with a bell on the first beat.
+    const bars = [[440, 523, 659], [415, 523, 659], [392, 494, 587], [349, 440, 523], [330, 415, 494], [349, 440, 587], [330, 415, 494], [440, 523, 659]];
+    let stopped = false, timer = 0;
+    const loop = () => {
+      if (stopped || !musicOn) return;
+      const t = a.currentTime + 0.05;
+      bars.forEach((b, i) => {
+        tone(b[0] / 2, 0.5, 'sine', 0.03, t + i * 1.2);
+        tone(b[1] * 2, 0.35, 'triangle', 0.018, t + i * 1.2 + 0.4);
+        tone(b[2] * 2, 0.35, 'triangle', 0.018, t + i * 1.2 + 0.8);
+        if (i % 2 === 0) tone(b[2] * 4, 0.6, 'sine', 0.01, t + i * 1.2);
+      });
+      timer = setTimeout(loop, bars.length * 1200 - 100);
+    };
+    loop();
+    musicStop = () => { stopped = true; clearTimeout(timer); };
+  } catch { musicOn = false; }
+}
+
+// ================= input =================
+function buildPad() {
+  const pad = $('pad');
+  const rows = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
+  rows.forEach((r, i) => {
+    const row = document.createElement('div');
+    row.className = 'row';
+    for (const ch of r) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.id = 'key-' + ch; b.textContent = ch;
+      b.setAttribute('aria-label', 'Letter ' + ch.toUpperCase());
+      b.addEventListener('mousedown', e => e.preventDefault());
+      b.addEventListener('click', () => typeLetter(ch));
+      row.append(b);
+    }
+    if (i === 2) {
+      const back = document.createElement('button');
+      back.type = 'button'; back.id = 'key-back'; back.className = 'wide'; back.textContent = '⌫ Back';
+      back.addEventListener('mousedown', e => e.preventDefault());
+      back.addEventListener('click', backspace);
+      const ps = document.createElement('button');
+      ps.type = 'button'; ps.id = 'pauseBtn'; ps.className = 'wide'; ps.textContent = 'Pause';
+      ps.addEventListener('click', pause);
+      row.append(back, ps);
+    }
+    pad.append(row);
+  });
+}
+addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey || anyDialog()) return;
+  if (screen !== 'play') return;
+  if (/^[a-zA-Z]$/.test(e.key)) { e.preventDefault(); typeLetter(e.key); }
+  else if (e.key === 'Backspace') { e.preventDefault(); backspace(); }
+  else if (e.key === 'Escape') { e.preventDefault(); pause(); }
+});
+addEventListener('blur', () => { if (!TEST) pause(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+
+$('playBtn').addEventListener('click', play);
+$('startBtn').addEventListener('click', () => startNight(nightNo));
+$('backI').addEventListener('click', () => show('title'));
+$('resumeBtn').addEventListener('click', () => { show('play'); renderTyped(); });
+$('quitBtn').addEventListener('click', quitNight);
+$('tryBtn').addEventListener('click', () => show('intro'));
+$('titleC').addEventListener('click', () => { night = null; show('title'); });
+$('nextBtn').addEventListener('click', () => { night = null; show('intro'); });
+$('titleM').addEventListener('click', () => { night = null; nightNo = LAST_NIGHT; show('title'); });
+for (const id of ['shopT', 'shopC', 'shopK']) $(id).addEventListener('click', openShop);
+for (const id of ['badgesT', 'badgesK', 'badgesM']) $(id).addEventListener('click', openBadges);
+$('musicBtn').addEventListener('click', () => setMusic(!musicOn));
+$('whoBtn').addEventListener('click', openWho);
+$('plForm').addEventListener('submit', e => { e.preventDefault(); addPlayer($('plName').value); });
+$('shopDlg').addEventListener('close', () => { paintChrome(); if (screen === 'title') renderNightPick(); });
+
+// ================= drawing =================
+const cv = $('c');
+const ctx = cv.getContext('2d');
+let W = 800, H = 450;
+function resize() {
+  const r = cv.getBoundingClientRect();
+  W = Math.max(1, r.width); H = Math.max(1, r.height);
+  const dpr = Math.min(2, devicePixelRatio || 1);
+  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+addEventListener('resize', resize);
+const U = () => Math.min(H / 560, W / 1000);
+function lanes() {
+  return [{ y: H * 0.64, s: 0.78 }, { y: H * 0.79, s: 0.89 }, { y: H * 0.95, s: 1 }];
+}
+function rr(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
+function circ(x, y, r) { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); }
+function fillStroke(fill, lw = 3) { ctx.fillStyle = fill; ctx.fill(); ctx.lineWidth = lw; ctx.strokeStyle = '#1d1430'; ctx.stroke(); }
+function glowEye(x, y, r, col, sleep) {
+  if (sleep) { ctx.strokeStyle = '#1d1430'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(x, y - r * 0.2, r, 0.2, Math.PI - 0.2); ctx.stroke(); return; }
+  ctx.save();
+  ctx.shadowColor = col; ctx.shadowBlur = 12;
+  circ(x, y, r); ctx.fillStyle = col; ctx.fill();
+  ctx.restore();
+  circ(x, y, r * 0.4); ctx.fillStyle = '#1d1430'; ctx.fill();
+}
+
+function drawRoom() {
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, '#24193f'); g.addColorStop(0.55, '#3a2754'); g.addColorStop(0.56, '#4a2f25'); g.addColorStop(1, '#2a1a14');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  // wallpaper stripes
+  ctx.fillStyle = 'rgba(255,255,255,0.03)';
+  for (let x = 0; x < W; x += 60) ctx.fillRect(x, 0, 28, H * 0.555);
+  // floor boards
+  ctx.strokeStyle = 'rgba(0,0,0,0.25)'; ctx.lineWidth = 2;
+  for (let i = 1; i < 7; i++) { const y = H * 0.555 + (H * 0.445) * (i / 7) ** 1.3; ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+  // window with moon and snow
+  const u = U();
+  const wx = W * 0.3, wy = H * 0.06, ww = 150 * u, wh = 120 * u;
+  rr(wx, wy, ww, wh, 8); fillStroke('#0d1a3a', 5);
+  circ(wx + ww * 0.72, wy + wh * 0.3, 18 * u); ctx.fillStyle = '#f7f1c8'; ctx.fill();
+  ctx.fillStyle = '#fff';
+  for (let i = 0; i < 14; i++) { const sx = wx + ((i * 37 + anim * 0.02 * (1 + i % 3)) % ww); const sy = wy + ((i * 53 + anim * 0.03 * (1 + i % 2)) % wh); circ(sx, sy, 1.6 * u); ctx.fill(); }
+  ctx.strokeStyle = '#1d1430'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(wx + ww / 2, wy); ctx.lineTo(wx + ww / 2, wy + wh); ctx.moveTo(wx, wy + wh / 2); ctx.lineTo(wx + ww, wy + wh / 2); ctx.stroke();
+  // shelves
+  ctx.fillStyle = '#7a4a2c';
+  for (const sy of shelfYs()) { ctx.fillRect(W * 0.46, sy, W * 0.5, 10 * u); ctx.strokeStyle = '#1d1430'; ctx.lineWidth = 3; ctx.strokeRect(W * 0.46, sy, W * 0.5, 10 * u); }
+  drawTree(W * 0.2, H * 0.55, u, false);
+}
+function shelfYs() { return [H * 0.17, H * 0.37]; }
+function shelfSlot(i) {
+  const u = U();
+  const per = Math.max(1, Math.floor((W * 0.48) / (46 * u)));
+  const row = Math.floor(i / per) % 2, col = i % per;
+  return { x: W * 0.47 + col * 46 * u + 20 * u, y: shelfYs()[row] };
+}
+function drawTree(x, y, u, lit) {
+  ctx.fillStyle = '#5a3820'; ctx.fillRect(x - 8 * u, y - 24 * u, 16 * u, 24 * u);
+  for (let i = 0; i < 3; i++) {
+    const w = (90 - i * 22) * u, top = y - (60 + i * 42) * u - 40 * u, bot = y - (20 + i * 42) * u;
+    ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x + w, bot); ctx.lineTo(x - w, bot); ctx.closePath();
+    fillStroke(lit ? '#2f8a4f' : '#1d4f35', 3);
+  }
+  const cols = ['#ff4d4d', '#ffd23f', '#5ad1ff', '#9be88f', '#ff8ad8'];
+  for (let i = 0; i < 12; i++) {
+    const tier = Math.floor(i / 4), j = i % 4;
+    const by = y - (30 + tier * 42) * u - 6 * u, w = (90 - tier * 22) * u * 0.62;
+    const on = lit || Math.sin(anim / 300 + i * 2.1) > -0.2;
+    circ(x + (j / 3 * 2 - 1) * w, by, 4 * u);
+    ctx.fillStyle = on ? cols[i % cols.length] : '#333'; ctx.fill();
+  }
+  // star on top
+  starShape(x, y - 210 * u, 14 * u); fillStroke(lit ? '#ffd23f' : '#8a7a3a', 2);
+}
+function starShape(x, y, r) {
+  ctx.beginPath();
+  for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr2 = i % 2 ? r * 0.45 : r; ctx.lineTo(x + Math.cos(a) * rr2, y + Math.sin(a) * rr2); }
+  ctx.closePath();
+}
+
+// ---- paper and bows
+function paperFill(x, y, w, h, id) {
+  ctx.save();
+  rr(x, y, w, h, 4); ctx.clip();
+  const base = { red: '#c8243a', stripes: '#fff4e2', stars: '#1f3a8a', snow: '#3a7bd5', plaid: '#1f6e43' }[id] || '#c8243a';
+  ctx.fillStyle = base; ctx.fillRect(x, y, w, h);
+  const sz = Math.max(6, w / 5);
+  if (id === 'stripes') { ctx.fillStyle = '#d7263d'; for (let i = -h; i < w; i += sz) { ctx.beginPath(); ctx.moveTo(x + i, y + h); ctx.lineTo(x + i + sz / 2, y + h); ctx.lineTo(x + i + sz / 2 + h, y); ctx.lineTo(x + i + h, y); ctx.fill(); } }
+  else if (id === 'stars') { ctx.fillStyle = '#ffd23f'; for (let i = 0; i < 6; i++) { starShape(x + ((i * 0.37 + 0.1) % 1) * w, y + ((i * 0.61 + 0.2) % 1) * h, sz * 0.35); ctx.fill(); } }
+  else if (id === 'snow') { ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; for (let i = 0; i < 6; i++) { const cx = x + ((i * 0.41 + 0.15) % 1) * w, cy = y + ((i * 0.57 + 0.25) % 1) * h; for (let k = 0; k < 3; k++) { const a = k * Math.PI / 3; ctx.beginPath(); ctx.moveTo(cx - Math.cos(a) * sz * 0.3, cy - Math.sin(a) * sz * 0.3); ctx.lineTo(cx + Math.cos(a) * sz * 0.3, cy + Math.sin(a) * sz * 0.3); ctx.stroke(); } } }
+  else if (id === 'plaid') { ctx.fillStyle = 'rgba(215,38,61,0.55)'; for (let i = 0; i < w; i += sz) ctx.fillRect(x + i, y, sz * 0.3, h); for (let i = 0; i < h; i += sz) ctx.fillRect(x, y + i, w, sz * 0.3); }
+  ctx.restore();
+  rr(x, y, w, h, 4); ctx.lineWidth = 3; ctx.strokeStyle = '#1d1430'; ctx.stroke();
+}
+function bowCol(i) {
+  const b = BOWS.find(b => b.id === S.bow) || BOWS[0];
+  if (b.col !== 'rainbow') return b.col;
+  return ['#ff4d4d', '#ffa53f', '#ffd23f', '#3fbf6a', '#5ad1ff', '#a66bff'][((i || 0) + Math.floor(anim / 200)) % 6];
+}
+function drawBox(cx, bottom, w, h, seed) {
+  paperFill(cx - w / 2, bottom - h, w, h, S.paper);
+  const col = bowCol(seed);
+  ctx.fillStyle = col;
+  ctx.fillRect(cx - w * 0.08, bottom - h, w * 0.16, h);
+  ctx.fillRect(cx - w / 2, bottom - h * 0.6, w, h * 0.14);
+  ctx.beginPath(); ctx.ellipse(cx - w * 0.17, bottom - h - w * 0.08, w * 0.17, w * 0.1, -0.4, 0, Math.PI * 2); fillStroke(col, 2);
+  ctx.beginPath(); ctx.ellipse(cx + w * 0.17, bottom - h - w * 0.08, w * 0.17, w * 0.1, 0.4, 0, Math.PI * 2); fillStroke(col, 2);
+  circ(cx, bottom - h - w * 0.06, w * 0.07); fillStroke(col, 2);
+}
+
+// ---- the cast. Feet at (0,0), about 150 units tall, drawn at scale k.
+function drawNut(x, y, k, o = {}) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(k, k);
+  const step = o.step ? Math.sin(anim / 90) * 6 : 0;
+  ctx.fillStyle = '#1d1430'; ctx.fillRect(-18, -12 + Math.min(0, step), 14, 12); ctx.fillRect(4, -12 + Math.min(0, -step), 14, 12);
+  rr(-16, -48 + Math.min(0, step), 12, 38, 3); fillStroke('#f4efe4');
+  rr(4, -48 + Math.min(0, -step), 12, 38, 3); fillStroke('#f4efe4');
+  rr(-24, -100, 48, 56, 6); fillStroke('#c8243a');
+  ctx.fillStyle = '#ffd23f'; for (let i = 0; i < 3; i++) { circ(0, -90 + i * 14, 3.5); ctx.fill(); }
+  ctx.fillStyle = '#1d1430'; ctx.fillRect(-24, -56, 48, 7);
+  rr(-34, -98, 11, 40, 4); fillStroke('#c8243a'); rr(23, -98, 11, 40, 4); fillStroke('#c8243a');
+  rr(-20, -136, 40, 38, 5); fillStroke('#f2c9a0');
+  const jaw = o.sleep ? 0 : (Math.sin(anim / 120) > 0.3 ? 7 : 0);
+  rr(-17, -112 + jaw, 34, 14, 3); fillStroke('#f2c9a0');
+  ctx.fillStyle = '#fff'; for (let i = 0; i < 5; i++) ctx.fillRect(-14 + i * 6, -112 + jaw, 4, 5);
+  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(-8, -116, 10, 4, 0.2, 0, Math.PI * 2); ctx.ellipse(8, -116, 10, 4, -0.2, 0, Math.PI * 2); ctx.fill();
+  glowEye(-8, -126, 4.5, '#ffe14d', o.sleep); glowEye(8, -126, 4.5, '#ffe14d', o.sleep);
+  rr(-22, -178, 44, 44, 4); fillStroke('#1d1430');
+  ctx.fillStyle = '#ffd23f'; ctx.fillRect(-22, -144, 44, 6);
+  ctx.beginPath(); ctx.ellipse(10, -182, 6, 14, 0.3, 0, Math.PI * 2); fillStroke('#d7263d', 2);
+  ctx.restore();
+}
+function drawJack(x, y, k, o = {}) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(k, k);
+  const up = o.sleep ? 30 : 30 + Math.sin(anim / 160) * 8 + (o.hop || 0) * 40;
+  rr(-38, -62, 76, 62, 4); fillStroke('#6a3fb5');
+  ctx.fillStyle = '#ffd23f'; starShape(-18, -38, 9); ctx.fill(); starShape(18, -22, 7); ctx.fill();
+  ctx.save(); ctx.translate(-38, -62); ctx.rotate(-1.2); rr(0, -6, 76, 6, 2); fillStroke('#7d52c9'); ctx.restore();
+  ctx.strokeStyle = '#c0c0c8'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(0, -62);
+  for (let i = 1; i <= 6; i++) ctx.lineTo(i % 2 ? -10 : 10, -62 - (up / 6) * i);
+  ctx.stroke();
+  const hy = -62 - up - 22;
+  ctx.beginPath(); ctx.moveTo(-26, hy - 8); ctx.quadraticCurveTo(-36, hy - 46, -46, hy - 30); ctx.lineTo(-6, hy - 18); ctx.closePath(); fillStroke('#2bb3a0');
+  ctx.beginPath(); ctx.moveTo(26, hy - 8); ctx.quadraticCurveTo(36, hy - 46, 46, hy - 30); ctx.lineTo(6, hy - 18); ctx.closePath(); fillStroke('#d7263d');
+  circ(-46, hy - 30, 5); fillStroke('#ffd23f', 2); circ(46, hy - 30, 5); fillStroke('#ffd23f', 2);
+  circ(0, hy, 24); fillStroke('#f8f4ff');
+  glowEye(-9, hy - 5, 5, '#7dff7a', o.sleep); glowEye(9, hy - 5, 5, '#7dff7a', o.sleep);
+  circ(0, hy + 4, 5); fillStroke('#d7263d', 2);
+  ctx.beginPath(); ctx.arc(0, hy + 8, 13, 0.15, Math.PI - 0.15); ctx.lineWidth = 3; ctx.strokeStyle = '#1d1430'; ctx.stroke();
+  if (!o.sleep) { ctx.fillStyle = '#fff'; for (let i = -2; i <= 2; i++) { ctx.beginPath(); ctx.moveTo(i * 5 - 2, hy + 17); ctx.lineTo(i * 5 + 2, hy + 17); ctx.lineTo(i * 5, hy + 21); ctx.fill(); } }
+  ctx.restore();
+}
+function drawGinger(x, y, k, o = {}) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(k, k);
+  const sw = o.sleep ? 0 : Math.sin(anim / 110 + (o.seed || 0)) * 0.35;
+  const brown = '#b0662d';
+  ctx.save(); ctx.translate(-10, -30); ctx.rotate(sw); rr(-8, 0, 16, 30, 8); fillStroke(brown); ctx.restore();
+  ctx.save(); ctx.translate(10, -30); ctx.rotate(-sw); rr(-8, 0, 16, 30, 8); fillStroke(brown); ctx.restore();
+  rr(-22, -72, 44, 46, 14); fillStroke(brown);
+  ctx.save(); ctx.translate(-20, -64); ctx.rotate(0.9 + sw); rr(-7, 0, 14, 30, 7); fillStroke(brown); ctx.restore();
+  ctx.save(); ctx.translate(20, -64); ctx.rotate(-0.9 - sw); rr(-7, 0, 14, 30, 7); fillStroke(brown); ctx.restore();
+  circ(0, -92, 24); fillStroke(brown);
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.beginPath();
+  for (let i = 0; i <= 6; i++) ctx.lineTo(-18 + i * 6, -40 + (i % 2 ? -4 : 0));
+  ctx.stroke();
+  for (const [bx, by, c] of [[0, -62, '#d7263d'], [0, -50, '#3fbf6a']]) { circ(bx, by, 4.5); fillStroke(c, 2); }
+  glowEye(-9, -96, 5, '#ff5a5a', o.sleep); glowEye(9, -96, 5, '#ff5a5a', o.sleep);
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.beginPath();
+  for (let i = 0; i <= 6; i++) ctx.lineTo(-11 + i * 3.7, -82 + (i % 2 ? 4 : 0));
+  ctx.stroke();
+  ctx.restore();
+}
+function drawGlobe(x, y, k, o = {}) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(k, k);
+  if (o.shake) ctx.rotate(Math.sin(anim / 25) * 0.15);
+  const walk = o.sleep ? 0 : Math.sin(anim / 130) * 5;
+  ctx.fillStyle = '#1d1430'; ctx.fillRect(-20, -8 + walk, 10, 8); ctx.fillRect(10, -8 - walk, 10, 8);
+  ctx.beginPath(); ctx.moveTo(-34, -8); ctx.lineTo(34, -8); ctx.lineTo(26, -34); ctx.lineTo(-26, -34); ctx.closePath(); fillStroke('#7a4a2c');
+  circ(0, -78, 46); ctx.fillStyle = 'rgba(190,225,255,0.35)'; ctx.fill();
+  ctx.save(); circ(0, -78, 44); ctx.clip();
+  circ(0, -52, 14); ctx.fillStyle = '#fff'; ctx.fill(); circ(0, -74, 10); ctx.fill();
+  ctx.fillStyle = '#1d1430'; circ(-4, -76, 1.8); ctx.fill(); circ(4, -76, 1.8); ctx.fill();
+  ctx.fillStyle = '#ff8a3f'; ctx.beginPath(); ctx.moveTo(0, -73); ctx.lineTo(9, -71); ctx.lineTo(0, -70); ctx.fill();
+  ctx.fillStyle = '#fff';
+  const spin = o.shake ? anim / 60 : anim / 900;
+  for (let i = 0; i < 18; i++) { const a = i * 2.4 + spin, r = 8 + (i * 13) % 34; circ(Math.cos(a) * r, -78 + Math.sin(a * 1.3) * r * 0.8, 2); ctx.fill(); }
+  ctx.restore();
+  circ(0, -78, 46); ctx.lineWidth = 3; ctx.strokeStyle = '#1d1430'; ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(0, -78, 36, -2.6, -1.9); ctx.stroke();
+  circ(-14, -118, 11); fillStroke('#fff', 2); circ(14, -118, 11); fillStroke('#fff', 2);
+  if (o.sleep) { glowEye(-14, -116, 6, '#5ad1ff', true); glowEye(14, -116, 6, '#5ad1ff', true); }
+  else { const lx = Math.sin(anim / 400) * 4; circ(-14 + lx, -116, 5); ctx.fillStyle = '#1d1430'; ctx.fill(); circ(14 + lx, -116, 5); ctx.fill(); }
+  ctx.restore();
+}
+function drawBoss(x, y, k, o = {}) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(k, k);
+  ctx.rotate(o.sleep ? 0 : Math.sin(anim / 400) * 0.08);
+  ctx.lineWidth = 10; ctx.strokeStyle = '#1d1430';
+  ctx.beginPath(); ctx.arc(0, -240, 245, Math.PI * 0.33, Math.PI * 0.67); ctx.stroke();
+  ctx.lineWidth = 6; ctx.strokeStyle = '#8a2a1a'; ctx.stroke();
+  for (const lx of [-70, -40, 40, 70]) { rr(lx - 8, -100, 16, 92, 4); fillStroke('#e8d6b8'); }
+  ctx.beginPath(); ctx.ellipse(0, -120, 105, 46, 0, 0, Math.PI * 2); fillStroke('#e8d6b8', 4);
+  ctx.fillStyle = 'rgba(80,50,40,0.35)'; for (let i = 0; i < 6; i++) { circ(-60 + i * 22, -125 + (i % 2) * 12, 7); ctx.fill(); }
+  rr(-30, -170, 54, 24, 8); fillStroke('#d7263d', 3);
+  ctx.beginPath(); ctx.moveTo(-100, -130); ctx.quadraticCurveTo(-150, -110, -140, -60); ctx.lineWidth = 12; ctx.strokeStyle = '#3a2416'; ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(-70, -150); ctx.lineTo(-90, -240); ctx.lineTo(-40, -240); ctx.lineTo(-40, -150); ctx.closePath(); fillStroke('#e8d6b8', 4);
+  ctx.beginPath(); ctx.ellipse(-92, -238, 52, 30, -0.2, 0, Math.PI * 2); fillStroke('#e8d6b8', 4);
+  ctx.beginPath(); ctx.moveTo(-60, -268); ctx.lineTo(-48, -296); ctx.lineTo(-40, -262); ctx.closePath(); fillStroke('#e8d6b8', 3);
+  ctx.strokeStyle = '#3a2416'; ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(-52, -262); ctx.quadraticCurveTo(-20, -220, -36, -160); ctx.stroke();
+  glowEye(-104, -246, 9, '#ff3b3b', o.sleep);
+  ctx.beginPath(); ctx.arc(-120, -228, 24, 0.2, 1.2); ctx.lineWidth = 4; ctx.strokeStyle = '#1d1430'; ctx.stroke();
+  if (!o.sleep) { ctx.fillStyle = '#fff'; for (let i = 0; i < 4; i++) ctx.fillRect(-138 + i * 8, -214 + i * 2, 5, 8); }
+  ctx.restore();
+}
+const DRAW = { nut: drawNut, jack: drawJack, ginger: drawGinger, globe: drawGlobe, boss: drawBoss };
+const HEIGHT = { nut: 185, jack: 175, ginger: 120, globe: 130, boss: 300 };
+
+function drawKid(x, y, k, wrapped) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(k, k);
+  if (wrapped) {
+    paperFill(-48, -150, 96, 150, S.paper);
+    ctx.fillStyle = bowCol(0); ctx.fillRect(-7, -150, 14, 150); ctx.fillRect(-48, -90, 96, 14);
+    ctx.beginPath(); ctx.ellipse(-18, -158, 18, 11, -0.4, 0, Math.PI * 2); fillStroke(bowCol(1), 2);
+    ctx.beginPath(); ctx.ellipse(18, -158, 18, 11, 0.4, 0, Math.PI * 2); fillStroke(bowCol(2), 2);
+    rr(-22, -128, 44, 18, 6); fillStroke('#1d1430', 2);
+    circ(-9, -119, 4); ctx.fillStyle = '#fff'; ctx.fill(); circ(9, -119, 4); ctx.fill();
+    ctx.restore(); return;
+  }
+  rr(-26, -96, 52, 70, 12); fillStroke('#4a7bd5');
+  ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 4;
+  for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.moveTo(-24, -82 + i * 20); ctx.lineTo(24, -82 + i * 20); ctx.stroke(); }
+  rr(-22, -30, 18, 30, 6); fillStroke('#4a7bd5'); rr(4, -30, 18, 30, 6); fillStroke('#4a7bd5');
+  circ(0, -118, 26); fillStroke('#f2c9a0');
+  const type = night && night.target ? Math.sin(anim / 60) * 4 : 0;
+  rr(22, -82 + type, 30, 12, 6); fillStroke('#4a7bd5');
+  ctx.fillStyle = '#1d1430'; circ(-8, -120, 3.5); ctx.fill(); circ(8, -120, 3.5); ctx.fill();
+  ctx.beginPath(); ctx.arc(0, -108, 7, 0.2, Math.PI - 0.2); ctx.lineWidth = 2.5; ctx.strokeStyle = '#1d1430'; ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(-26, -128); ctx.quadraticCurveTo(10, -190, 40, -150); ctx.lineTo(24, -136); ctx.closePath(); fillStroke('#c8243a');
+  circ(42, -150, 8); fillStroke('#fff', 2);
+  ctx.fillStyle = '#fff'; ctx.fillRect(-28, -134, 54, 10);
+  ctx.restore();
+}
+function drawTable(x, y, u) {
+  rr(x - 40 * u, y - 70 * u, 130 * u, 16 * u, 4); fillStroke('#8a5a36');
+  ctx.fillStyle = '#5a3820'; ctx.fillRect(x - 34 * u, y - 54 * u, 10 * u, 54 * u); ctx.fillRect(x + 74 * u, y - 54 * u, 10 * u, 54 * u);
+  ctx.save(); ctx.translate(x + 50 * u, y - 82 * u); ctx.rotate(-0.1);
+  paperFill(-30 * u, -8 * u, 60 * u, 16 * u, S.paper);
+  ctx.restore();
+}
+
+function drawTag(t, pos, top) {
+  const u = U();
+  const w = wordOf(t);
+  const size = Math.max(18, Math.round(30 * u * pos.s));
+  ctx.font = '700 ' + size + 'px "Trebuchet MS", system-ui, sans-serif';
+  const tw = ctx.measureText(w).width;
+  const pad = size * 0.45;
+  const bw = tw + pad * 2, bh = size * 1.5;
+  let cx = pos.x + (t.bump ? Math.sin(t.bump * 30) * 6 : 0);
+  cx = Math.max(bw / 2 + 4, Math.min(W - bw / 2 - 4, cx));
+  const by = Math.max(4, top - bh - 10 * u);
+  const targeted = night.target === t;
+  ctx.strokeStyle = '#d8c9a8'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(cx, by + bh); ctx.lineTo(pos.x, top); ctx.stroke();
+  ctx.save();
+  if (targeted) { ctx.shadowColor = '#ffd23f'; ctx.shadowBlur = 18; }
+  ctx.beginPath(); ctx.moveTo(cx - bw / 2 + bh * 0.3, by); ctx.lineTo(cx + bw / 2, by); ctx.lineTo(cx + bw / 2, by + bh); ctx.lineTo(cx - bw / 2 + bh * 0.3, by + bh); ctx.lineTo(cx - bw / 2 - bh * 0.15, by + bh / 2); ctx.closePath();
+  ctx.fillStyle = targeted ? '#fff6c2' : '#fff4e2'; ctx.fill();
+  ctx.restore();
+  ctx.lineWidth = targeted ? 4 : 2.5; ctx.strokeStyle = targeted ? '#c8243a' : '#1d1430'; ctx.stroke();
+  circ(cx - bw / 2 + bh * 0.12, by + bh / 2, 3); ctx.fillStyle = '#1d1430'; ctx.fill();
+  ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+  const done = w.slice(0, t.typed), rest = w.slice(t.typed);
+  const x0 = cx - tw / 2 + pad * 0.15;
+  ctx.fillStyle = '#1f9a4f'; ctx.fillText(done, x0, by + bh / 2 + 1);
+  ctx.fillStyle = '#1d1430'; ctx.fillText(rest, x0 + ctx.measureText(done).width, by + bh / 2 + 1);
+  if (t.kind === 'boss') {
+    ctx.font = '700 ' + Math.round(size * 0.6) + 'px "Trebuchet MS", system-ui, sans-serif';
+    ctx.fillStyle = '#fff4e2'; ctx.textAlign = 'center';
+    ctx.fillText('Tag ' + (t.wi + 1) + ' of ' + t.words.length, cx, by - size * 0.4);
+  }
+}
+function toyScale(t, L) { return L.s * U() * (t.kind === 'boss' ? 0.9 : t.small ? 0.72 : 0.95); }
+function drawToy(t) {
+  const L = lanes()[t.lane];
+  const k = toyScale(t, L);
+  const x = t.x * W;
+  if (t.wrapping) {
+    const p = Math.min(1, t.wrapping / 0.35);
+    DRAW[t.kind](x, L.y, k * (1 - p * 0.5), { seed: t.id });
+    const bw = 90 * k * (0.4 + p * 0.6);
+    drawBox(x, L.y, bw, bw * 0.9, t.id);
+    return;
+  }
+  const o = { step: t.step, hop: t.hop, shake: t.shake, seed: t.id };
+  if (t.kind === 'jack' && t.popT < 0.35) { ctx.save(); ctx.globalAlpha = Math.max(0.2, t.popT / 0.35); DRAW.jack(x, L.y, k, o); ctx.restore(); }
+  else DRAW[t.kind](x, L.y, k, o);
+}
+function drawFog() {
+  const f = night.fog;
+  if (!f || f.t < 0) return;
+  const a = Math.min(1, f.t / 0.4, (f.len - f.t) / 0.6);
+  const cx = f.x * W;
+  ctx.save();
+  ctx.globalAlpha = Math.max(0, a) * 0.92;
+  for (let i = 0; i < 9; i++) {
+    const px = cx + Math.sin(i * 1.7 + anim / 700) * W * 0.13, py = H * (0.25 + (i % 3) * 0.25), r = H * 0.26;
+    const g = ctx.createRadialGradient(px, py, 0, px, py, r);
+    g.addColorStop(0, 'rgba(235,242,255,1)'); g.addColorStop(1, 'rgba(235,242,255,0)');
+    ctx.fillStyle = g; ctx.fillRect(px - r, py - r, r * 2, r * 2);
+  }
+  ctx.restore();
+}
+function drawPlay() {
+  drawRoom();
+  const u = U();
+  const N = night;
+  N.shelf.forEach((b, i) => { const s = shelfSlot(i); drawBox(s.x, s.y, 34 * u, 28 * u, i); });
+  const L = lanes();
+  const sorted = [...N.toys].sort((a, b) => a.lane - b.lane || b.x - a.x);
+  const kidLane = 1;
+  for (let l = 0; l < 3; l++) {
+    for (const t of sorted.filter(t => t.lane === l)) drawToy(t);
+    if (l === kidLane) { drawKid(W * 0.07, L[1].y, L[1].s * u * 0.9, false); drawTable(W * 0.075, L[1].y + 14 * u, u); }
+  }
+  // tags on top of every toy; the one being typed goes last so fog can't hide it
+  const tagged = sorted.filter(t => !t.wrapping);
+  const pos = t => { const p = toyPos(t); return { ...p, top: p.y - HEIGHT[t.kind] * toyScale(t, L[t.lane]) }; };
+  for (const t of tagged) if (t !== N.target) { const p = pos(t); drawTag(t, p, p.top); }
+  drawFog();
+  if (N.target && tagged.includes(N.target)) { const p = pos(N.target); drawTag(N.target, p, p.top); }
+  for (const f of N.flying) {
+    const s = shelfSlot(f.slot), p = Math.min(1, f.t / 0.5);
+    const x = f.from.x + (s.x - f.from.x) * p, y = f.from.y + (s.y - f.from.y) * p - Math.sin(p * Math.PI) * 80 * u;
+    drawBox(x, y, (60 - 26 * p) * u, (52 - 24 * p) * u, f.slot);
+  }
+  // how many toys are left tonight
+  const left = (N.cfg.total - N.wrapped) + (N.bossDone ? 0 : 1);
+  ctx.font = '700 ' + Math.max(16, Math.round(22 * u)) + 'px "Trebuchet MS", system-ui, sans-serif';
+  ctx.textAlign = 'right'; ctx.textBaseline = 'top'; ctx.fillStyle = '#fff4e2';
+  ctx.fillText('Toys left: ' + Math.max(0, left), W - 14, 10);
+}
+function drawTitleScene() {
+  drawRoom();
+  const L = lanes(), u = U();
+  drawNut(W * 0.2, L[0].y, L[0].s * u * 0.7, {});
+  drawJack(W * 0.82, L[0].y, L[0].s * u * 0.7, {});
+  drawGinger(W * 0.12, L[2].y, u * 0.7, { seed: 1 });
+  drawGlobe(W * 0.9, L[2].y, u * 0.7, {});
+}
+function drawIntroScene() {
+  drawRoom();
+  const u = U();
+  ctx.fillStyle = 'rgba(10,6,24,0.55)'; ctx.fillRect(0, 0, W, H);
+  const g = ctx.createRadialGradient(W / 2, H * 0.95, 10, W / 2, H * 0.7, H * 0.6);
+  g.addColorStop(0, 'rgba(255,240,180,0.5)'); g.addColorStop(1, 'rgba(255,240,180,0)');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  const kind = NIGHTS[nightNo].fresh;
+  const k = u * (kind === 'boss' ? 1.25 : 2);
+  DRAW[kind](W / 2, H * 0.97, Math.min(k, (H * 0.85) / HEIGHT[kind]), { seed: 3 });
+  ctx.font = '700 ' + Math.max(22, Math.round(40 * u)) + 'px "Trebuchet MS", system-ui, sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillStyle = '#fff4e2';
+  ctx.fillText(TOYS[kind].name, W / 2, 14);
+}
+function drawCaughtScene() {
+  drawRoom();
+  const L = lanes(), u = U();
+  drawKid(W * 0.4, L[2].y, u * 1.1, true);
+  DRAW[caughtBy || 'nut'](W * 0.62, L[2].y, u * (caughtBy === 'boss' ? 0.9 : 1.1), { seed: 2 });
+}
+function drawMorningScene() {
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, '#ffd9a0'); g.addColorStop(0.55, '#ffeccc'); g.addColorStop(0.56, '#a86a3f'); g.addColorStop(1, '#7a4a2c');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  const u = U(), L = lanes();
+  drawTree(W * 0.5, L[0].y, u * 1.5, true);
+  for (let i = 0; i < 7; i++) drawBox(W * (0.3 + i * 0.065), L[1].y + (i % 2) * 12 * u, (50 + (i % 3) * 12) * u, (40 + (i % 2) * 14) * u, i);
+  const sl = { sleep: true, seed: 1 };
+  drawNut(W * 0.12, L[2].y, u * 0.7, sl); drawJack(W * 0.26, L[2].y, u * 0.6, sl); drawGinger(W * 0.74, L[2].y, u * 0.7, sl); drawGlobe(W * 0.86, L[2].y, u * 0.7, sl);
+  ctx.font = '700 ' + Math.max(18, Math.round(28 * u)) + 'px "Trebuchet MS", system-ui, sans-serif';
+  ctx.fillStyle = '#1d1430'; ctx.textAlign = 'center';
+  ctx.fillText('z z z', W * 0.12, L[2].y - 160 * u); ctx.fillText('z z z', W * 0.86, L[2].y - 130 * u);
+}
+function drawToast() {
+  if (!toast) return;
+  const u = U();
+  const size = Math.max(18, Math.round(26 * u));
+  ctx.font = '700 ' + size + 'px "Trebuchet MS", system-ui, sans-serif';
+  const w = ctx.measureText(toast.text).width + size * 1.4;
+  const y = 10;
+  ctx.globalAlpha = Math.min(1, (2600 - toast.t) / 400);
+  rr(W / 2 - w / 2, y, w, size * 1.7, 12); fillStroke('#ffe58a', 3);
+  ctx.fillStyle = '#1d1430'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(toast.text, W / 2, y + size * 0.88);
+  ctx.globalAlpha = 1;
+}
+function draw() {
+  ctx.clearRect(0, 0, W, H);
+  ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  if ((screen === 'play' || screen === 'paused') && night) drawPlay();
+  else if (screen === 'intro') drawIntroScene();
+  else if (screen === 'caught') drawCaughtScene();
+  else if (screen === 'morning') drawMorningScene();
+  else if (screen === 'cleared' && night) drawPlay();
+  else drawTitleScene();
+  if (screen === 'paused') { ctx.fillStyle = 'rgba(10,6,24,0.5)'; ctx.fillRect(0, 0, W, H); }
+  drawToast();
+}
+
+// ================= loop =================
+function tick(dt) {
+  if (screen !== 'paused') anim += dt;
+  modeT += dt;
+  if (toast) { toast.t += dt; if (toast.t > 2600) toast = null; }
+  if (padFlash > 0) {
+    padFlash -= dt / 1000;
+    $('pad').style.transform = padFlash > 0 ? 'translateX(' + Math.round(Math.sin(padFlash * 60) * 4) + 'px)' : '';
+  }
+  if (screen === 'play' && night && !anyDialog()) tickNight(dt);
+}
+let pumping = false;
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(50, now - last);
+  last = now;
+  if (!pumping) tick(dt);
+  draw();
+  requestAnimationFrame(frame);
+}
+
+// ================= test hooks =================
+function auditWords() {
+  const bad = [];
+  for (const w of [...WORDS_T1, ...WORDS_T2, ...WORDS_T3]) if (!/^[a-z]+$/.test(w)) bad.push('not plain letters: ' + w);
+  for (let n = 1; n <= LAST_NIGHT; n++) {
+    const pool = NIGHTS[n].pool();
+    if (pool.length < 20) bad.push('night ' + n + ' pool is small: ' + pool.length);
+    const firsts = new Set(pool.map(w => w[0]));
+    if (firsts.size < 8) bad.push('night ' + n + ' has few first letters: ' + firsts.size);
+    if (NIGHTS[n].boss && NIGHTS[n].boss().length < 6) bad.push('boss pool is small');
+  }
+  return bad;
+}
+function visibleButtons() {
+  return [...document.querySelectorAll('button')].filter(el => {
+    if (el.hidden || el.closest('[hidden]') || el.disabled) return false;
+    const dlg = el.closest('dialog');
+    if (dlg && !dlg.open) return false;
+    const r = el.getBoundingClientRect();
+    return r.width > 0 && r.height > 0 && el.style.visibility !== 'hidden';
+  }).map(el => el.id);
+}
+if (DEBUG) {
+  window.__wrap = {
+    get screen() { return screen; },
+    get night() { return night; },
+    get nightNo() { return nightNo; },
+    get save() { return S; },
+    get toys() { return night ? night.toys.filter(t => !t.wrapping).map(t => ({ id: t.id, kind: t.kind, word: wordOf(t), typed: t.typed, x: t.x, lane: t.lane, small: t.small })) : []; },
+    get target() { return night && night.target ? night.target.id : null; },
+    NIGHTS, TOYS, BADGES,
+    buttons: visibleButtons,
+    audit: auditWords,
+    type(str) { for (const c of str) typeLetter(c); },
+    startNight,
+    // Types the word for the closest toy (the bot used by the tests).
+    solveOne() {
+      const t = liveToys().sort((a, b) => a.x - b.x)[0];
+      if (!t) return null;
+      if (night.target && night.target !== t) { night.target.typed = 0; night.target = null; }
+      const w = wordOf(t);
+      for (const c of w.slice(t.typed)) typeLetter(c);
+      return w;
+    },
+    pump(ms) {
+      pumping = true;
+      const steps = Math.ceil(ms / 16);
+      for (let i = 0; i < steps; i++) tick(16);
+      pumping = false;
+      draw();
+    },
+  };
+}
+function applyShot() {
+  if (!SHOT) return;
+  if (SHOT !== 'title' && SHOT !== 'who' && !P.cur) {
+    P = { list: [{ id: 'p1', name: 'Tester' }], cur: 'p1' };
+    savePlayers(); S = blankSave(); save();
+  }
+  const at = (n, ms) => { startNight(n); __wrap.pump(ms); };
+  if (SHOT === 'who') openWho();
+  else if (SHOT === 'intro') show('intro');
+  else if (SHOT === 'play') at(1, 9000);
+  else if (SHOT === 'jack') at(2, 9000);
+  else if (SHOT === 'ginger') at(3, 16000);
+  else if (SHOT === 'fog') { at(4, 4000); for (let i = 0; i < 200 && !(night.fog && night.fog.t > 0.6); i++) __wrap.pump(100); }
+  else if (SHOT === 'boss') at(5, 9000);
+  else if (SHOT === 'caught') { startNight(1); caught(spawnToy('nut')); }
+  else if (SHOT === 'cleared') { startNight(1); night.spawned = night.cfg.total; night.wrapped = 8; cleared(); }
+  else if (SHOT === 'morning') { startNight(5); night.wrapped = 8; cleared(); }
+  else if (SHOT === 'shop') { S.canes = 40; save(); openShop(); }
+  else if (SHOT === 'badges') { S.badges = ['n1', 'clean', 'long']; save(); openBadges(); }
+}
+
+buildPad();
+resize();
+P = loadPlayers();
+loadSave();
+show('title');
+applyShot();
+paintChrome();
+renderTyped();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
