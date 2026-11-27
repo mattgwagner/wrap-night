@@ -146,6 +146,19 @@ try {
   await click("plDelYes-p2");
   await click("whoClose");
 
+  // Deleting the player you're playing as, mid-night, goes back to the title with no stale night picker.
+  step = "delete current";
+  await click("whoBtn");
+  await page.fill("#plName", "Third");
+  await click("plDone");
+  await click("startBtn");
+  await click("whoBtn");
+  await click("plDel-p2");
+  await click("plDelYes-p2");
+  await click("whoClose");
+  ok(await screen() === "title", "deleting the current player goes to the title");
+  ok(await page.isVisible("#night5") && !(await page.isDisabled("#night5")), "the remaining player's nights show");
+
   ok(!errors.length, "console errors: " + errors.join(" | "));
   console.log(`fuzz ok: ${clicked.size} buttons clicked, 5 nights played`);
 } catch (e) {
